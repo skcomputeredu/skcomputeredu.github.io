@@ -1,5 +1,4 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
-import nodemailer from "nodemailer";
 import { getSql } from "@/lib/db";
 import type { AdmissionForm, Slip } from "@/lib/admissions";
 import { UPI_ID } from "@/lib/site";
@@ -544,28 +543,23 @@ export async function sendFormOtp(email: string) {
     values (${clean}, ${createHash("sha256").update(code).digest("hex")}, now() + interval '10 minutes', false)
     on conflict (email) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, verified = false
   `;
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.replace(/\s/g, "");
-  if (!user || !pass) {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) {
     if (process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim()) return { ok: false as const, error: "email" as const };
     return { ok: true as const, previewCode: code };
   }
-  const transport = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: { user, pass },
-  });
-  try {
-    await transport.sendMail({
-      from: `SK Computer <${user}>`,
+  const from = process.env.OTP_FROM_EMAIL?.trim() || "SK Computer <onboarding@resend.dev>";
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
       to: clean,
       subject: "SK Computer verification code",
       text: `Your verification code is ${code}. It expires in 10 minutes.`,
-    });
-  } catch {
-    return { ok: false as const, error: "email" as const };
-  }
+    }),
+  });
+  if (!response.ok) return { ok: false as const, error: "email" as const };
   return { ok: true as const };
 }
 

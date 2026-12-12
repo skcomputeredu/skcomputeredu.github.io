@@ -257,6 +257,34 @@ export const setUploadGate = createServerFn({ method: "POST" })
     return writeUploadGate(data.token, data.key, data.enabled);
   });
 
+export const readEmailGate = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({}).parse(input ?? {}))
+  .handler(async () => {
+    const { emailGates } = await import("./admissions.server");
+    return emailGates();
+  });
+
+export const setEmailGate = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ token: z.string().min(20), part: z.enum(["shown", "required"]), enabled: z.boolean() }).parse(input))
+  .handler(async ({ data }) => {
+    const { writeEmailGate } = await import("./admissions.server");
+    return writeEmailGate(data.token, data.part, data.enabled);
+  });
+
+export const sendFormOtp = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ email: z.string().trim().email().max(120) }).parse(input))
+  .handler(async ({ data }) => {
+    const { sendFormOtp: send } = await import("./admissions.server");
+    return send(data.email);
+  });
+
+export const verifyFormOtp = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ email: z.string().trim().email().max(120), code: z.string().trim().regex(/^\d{6}$/) }).parse(input))
+  .handler(async ({ data }) => {
+    const { verifyFormOtp: verify } = await import("./admissions.server");
+    return verify(data.email, data.code);
+  });
+
 export const recordFee = createServerFn({ method: "POST" })
   .validator((input: unknown) => feeInput.parse(input))
   .handler(async ({ data }) => {
