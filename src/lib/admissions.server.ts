@@ -1,10 +1,9 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
-import { createRequire } from "node:module";
+import type { Socket } from "node:net";
+import { connect as connectTls } from "node:tls";
 import { getSql } from "@/lib/db";
 import type { AdmissionForm, Slip } from "@/lib/admissions";
 import { UPI_ID } from "@/lib/site";
-
-const require = createRequire(import.meta.url);
 
 function smtpValue(key: "SMTP_USER" | "SMTP_PASS") {
   if (typeof process === "undefined") return "";
@@ -13,37 +12,80 @@ function smtpValue(key: "SMTP_USER" | "SMTP_PASS") {
   return key === "SMTP_PASS" ? value.replace(/\s/g, "") : value.trim();
 }
 
+function mailText(user: string, to: string, code: string) {
+  return [
+    `From: SK Computer <${user}>`,
+    `To: ${to}`,
+    "Subject: SK Computer verification code",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    `Your verification code is ${code}. It expires in 10 minutes.`,
+  ].join("\r\n");
+}
+
+function talk(socket: Socket, commands: string[]) {
+  return new Promise<void>((resolve, reject) => {
+    let buffer = "";
+    let step = 0;
+    let settled = false;
+    const timer = setTimeout(() => finish(new Error("Gmail connection timed out.")), 12000);
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.destroy();
+      if (error) reject(error);
+      else resolve();
+    };
+    const next = () => {
+      if (step >= commands.length) {
+        finish();
+        return;
+      }
+      socket.write(`${commands[step]}\r\n`);
+      step += 1;
+    };
+    socket.setEncoding("utf8");
+    socket.on("error", (error) => finish(error instanceof Error ? error : new Error("Gmail connection failed.")));
+    socket.on("data", (chunk: string) => {
+      buffer += chunk;
+      let end = buffer.indexOf("\r\n");
+      while (end >= 0) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        end = buffer.indexOf("\r\n");
+        if (line.length < 4 || line[3] === "-") continue;
+        const status = Number(line.slice(0, 3));
+        if (status >= 400) {
+          finish(new Error(line.slice(0, 180)));
+          return;
+        }
+        next();
+      }
+    });
+  });
+}
+
 async function deliverCode(user: string, pass: string, to: string, code: string) {
-  const nodemailer = require("nodemailer") as {
-    createTransport: (options: object) => { sendMail: (message: object) => Promise<unknown> };
-  };
-  let last = "Gmail did not accept the mail.";
-  for (const item of [
-    { port: 465, secure: true },
-    { port: 587, secure: false },
-  ]) {
-    try {
-      const transport = nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: item.port,
-        secure: item.secure,
-        auth: { user, pass },
-        connectionTimeout: 8000,
-        greetingTimeout: 8000,
-        socketTimeout: 12000,
-      });
-      await transport.sendMail({
-        from: `SK Computer <${user}>`,
-        to,
-        subject: "SK Computer verification code",
-        text: `Your verification code is ${code}. It expires in 10 minutes.`,
-      });
-      return "";
-    } catch (error) {
-      last = error instanceof Error ? error.message.slice(0, 180) : last;
-    }
+  const commands = [
+    "EHLO skcomputeredu",
+    "AUTH LOGIN",
+    Buffer.from(user).toString("base64"),
+    Buffer.from(pass).toString("base64"),
+    `MAIL FROM:<${user}>`,
+    `RCPT TO:<${to}>`,
+    "DATA",
+    `${mailText(user, to, code)}\r\n.`,
+    "QUIT",
+  ];
+  try {
+    const socket = connectTls({ host: "smtp.gmail.com", port: 465, servername: "smtp.gmail.com" });
+    await talk(socket, commands);
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message.slice(0, 180) : "Gmail did not accept the mail.";
   }
-  return last;
 }
 
 const INITIAL_HASH =
