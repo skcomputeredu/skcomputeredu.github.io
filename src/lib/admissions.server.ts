@@ -1,7 +1,50 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createRequire } from "node:module";
 import { getSql } from "@/lib/db";
 import type { AdmissionForm, Slip } from "@/lib/admissions";
 import { UPI_ID } from "@/lib/site";
+
+const require = createRequire(import.meta.url);
+
+function smtpValue(key: "SMTP_USER" | "SMTP_PASS") {
+  if (typeof process === "undefined") return "";
+  const value = process.env[key];
+  if (!value) return "";
+  return key === "SMTP_PASS" ? value.replace(/\s/g, "") : value.trim();
+}
+
+async function deliverCode(user: string, pass: string, to: string, code: string) {
+  const nodemailer = require("nodemailer") as {
+    createTransport: (options: object) => { sendMail: (message: object) => Promise<unknown> };
+  };
+  let last = "Gmail did not accept the mail.";
+  for (const item of [
+    { port: 465, secure: true },
+    { port: 587, secure: false },
+  ]) {
+    try {
+      const transport = nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: item.port,
+        secure: item.secure,
+        auth: { user, pass },
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 12000,
+      });
+      await transport.sendMail({
+        from: `SK Computer <${user}>`,
+        to,
+        subject: "SK Computer verification code",
+        text: `Your verification code is ${code}. It expires in 10 minutes.`,
+      });
+      return "";
+    } catch (error) {
+      last = error instanceof Error ? error.message.slice(0, 180) : last;
+    }
+  }
+  return last;
+}
 
 const INITIAL_HASH =
   "d00728174a4758de86f9ddfffa067462:54c2392e4e7e57c9b74b31c9d66c34decb33838127c9884fd964496c42efe2d4";
@@ -543,23 +586,16 @@ export async function sendFormOtp(email: string) {
     values (${clean}, ${createHash("sha256").update(code).digest("hex")}, now() + interval '10 minutes', false)
     on conflict (email) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, verified = false
   `;
-  const key = process.env.RESEND_API_KEY?.trim();
-  if (!key) {
-    if (process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim()) return { ok: false as const, error: "email" as const };
+  const user = smtpValue("SMTP_USER");
+  const pass = smtpValue("SMTP_PASS");
+  if (!user || !pass) {
+    if (process.env["DATABASE_URL"]?.trim() || process.env["POSTGRES_URL"]?.trim()) {
+      return { ok: false as const, error: "email" as const, detail: "SMTP_USER or SMTP_PASS is missing." };
+    }
     return { ok: true as const, previewCode: code };
   }
-  const from = process.env.OTP_FROM_EMAIL?.trim() || "SK Computer <onboarding@resend.dev>";
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to: clean,
-      subject: "SK Computer verification code",
-      text: `Your verification code is ${code}. It expires in 10 minutes.`,
-    }),
-  });
-  if (!response.ok) return { ok: false as const, error: "email" as const };
+  const detail = await deliverCode(user, pass, clean, code);
+  if (detail) return { ok: false as const, error: "email" as const, detail };
   return { ok: true as const };
 }
 
