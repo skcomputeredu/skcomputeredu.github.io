@@ -10,12 +10,14 @@ import {
   adminRecover,
   adminSoftDelete,
   adminTrash,
+  readEmailGate,
   readFeeGate,
   readSignGate,
   readManagerSign,
   setManagerSign,
   readUploadGates,
   readPayGates,
+  setEmailGate,
   setFeeGate,
   setSignGate,
   setSignPart,
@@ -51,6 +53,8 @@ type GateSnap = {
   cards: boolean;
   qr: boolean;
   upiId: boolean;
+  email: boolean;
+  emailRequired: boolean;
 };
 
 function readRemembered(): GateSnap | null {
@@ -74,6 +78,8 @@ function readRemembered(): GateSnap | null {
       cards: data.cards !== false,
       qr: data.qr !== false,
       upiId: data.upiId !== false,
+      email: data.email !== false,
+      emailRequired: data.emailRequired !== false,
     };
   } catch {
     return null;
@@ -108,11 +114,13 @@ function AdminPage() {
   const [cardsOn, setCardsOn] = useState(true);
   const [qrOn, setQrOn] = useState(true);
   const [upiIdOn, setUpiIdOn] = useState(true);
+  const [emailOn, setEmailOn] = useState(true);
+  const [emailRequiredOn, setEmailRequiredOn] = useState(true);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [busyId, setBusyId] = useState(0);
   const [viewId, setViewId] = useState(0);
   const [downId, setDownId] = useState(0);
-  const gateWrites = useRef({ fee: 0, sign: 0, applicant: 0, parent: 0, manager: 0, upload: 0, upiApps: 0, cards: 0, qr: 0, upiId: 0 });
+  const gateWrites = useRef({ fee: 0, sign: 0, applicant: 0, parent: 0, manager: 0, upload: 0, upiApps: 0, cards: 0, qr: 0, upiId: 0, email: 0, emailRequired: 0 });
   const gatesRef = useRef<GateSnap>({
     fee: false,
     sign: true,
@@ -180,6 +188,8 @@ function AdminPage() {
     setCardsOn(snap.cards);
     setQrOn(snap.qr);
     setUpiIdOn(snap.upiId);
+    setEmailOn(snap.email);
+    setEmailRequiredOn(snap.emailRequired);
   }
 
   function keep(partial: Partial<GateSnap>) {
@@ -189,12 +199,13 @@ function AdminPage() {
   }
 
   async function restoreGates(tok: string) {
-    const [gate, signs, files, pay, manager] = await Promise.all([
+    const [gate, signs, files, pay, manager, email] = await Promise.all([
       readFeeGate({ data: {} }),
       readSignGate({ data: {} }),
       readUploadGates({ data: {} }),
       readPayGates({ data: {} }),
       readManagerSign({ data: { token: tok } }),
+      readEmailGate({ data: {} }),
     ]);
     const server: GateSnap = {
       fee: gate.required,
@@ -211,6 +222,8 @@ function AdminPage() {
       cards: pay.cards,
       qr: pay.qr,
       upiId: pay.upiId,
+      email: email.shown,
+      emailRequired: email.required,
     };
     const remembered = readRemembered();
     const next = remembered ?? server;
@@ -237,6 +250,8 @@ function AdminPage() {
     if (next.cards !== server.cards) jobs.push(setPayGate({ data: { token: tok, key: "pay_cards", enabled: next.cards } }));
     if (next.qr !== server.qr) jobs.push(setPayGate({ data: { token: tok, key: "pay_qr", enabled: next.qr } }));
     if (next.upiId !== server.upiId) jobs.push(setPayGate({ data: { token: tok, key: "pay_upi_id", enabled: next.upiId } }));
+    if (next.email !== server.email) jobs.push(setEmailGate({ data: { token: tok, part: "shown", enabled: next.email } }));
+    if (next.emailRequired !== server.emailRequired) jobs.push(setEmailGate({ data: { token: tok, part: "required", enabled: next.emailRequired } }));
     if (jobs.length) await Promise.all(jobs);
   }
 
@@ -350,6 +365,26 @@ function AdminPage() {
       if (gateWrites.current[field] !== rev) return;
       setOn(!enabled);
       setError(en ? "Could not update the payment setting." : "पेमेंट की सेटिंग नहीं बदली।");
+    }
+  }
+
+  async function flipEmail(part: "shown" | "required", enabled: boolean) {
+    if (!token) return;
+    const rev = ++gateWrites.current[part === "shown" ? "email" : "emailRequired"];
+    if (part === "shown") setEmailOn(enabled);
+    else setEmailRequiredOn(enabled);
+    setError("");
+    try {
+      const result = await setEmailGate({ data: { token, part, enabled } });
+      if (gateWrites.current[part === "shown" ? "email" : "emailRequired"] !== rev) return;
+      setEmailOn(result.shown);
+      setEmailRequiredOn(result.required);
+      keep({ email: result.shown, emailRequired: result.required });
+    } catch {
+      if (gateWrites.current[part === "shown" ? "email" : "emailRequired"] !== rev) return;
+      if (part === "shown") setEmailOn(!enabled);
+      else setEmailRequiredOn(!enabled);
+      setError(en ? "Could not update the email setting." : "ईमेल की सेटिंग नहीं बदली।");
     }
   }
 
@@ -847,6 +882,41 @@ function AdminPage() {
               : "व्यू पर टैप करने से पहले फ़ॉर्म नहीं खुलता। नाम पर लाइन नहीं है।"
             : null}
         </p>
+        {tab === "live" ? (
+          <div className="mt-4 rounded-3xl border border-line bg-paper p-4">
+            <p className="font-plain text-lg font-bold text-navy">{en ? "Email" : "ईमेल"}</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="font-plain text-base font-bold text-navy">{en ? "Email Mandatory" : "ईमेल अनिवार्य"}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={emailRequiredOn}
+                {...tapProps("email-required", () => void flipEmail("required", !emailRequiredOn))}
+                className="inline-flex min-h-12 items-center gap-3 touch-manipulation"
+              >
+                <span className={`relative h-8 w-14 shrink-0 rounded-full ${emailRequiredOn ? "bg-navy" : "bg-[#cfc6b4]"}`}>
+                  <span className={`absolute top-1 size-6 rounded-full bg-white shadow ${emailRequiredOn ? "left-7" : "left-1"}`} />
+                </span>
+                <span className="font-plain text-lg font-bold text-navy">{emailRequiredOn ? (en ? "Enable" : "इनेबल") : en ? "Disable" : "डिसेबल"}</span>
+              </button>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="font-plain text-base font-bold text-navy">{en ? "Email Option" : "ईमेल ऑप्शन"}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={emailOn}
+                {...tapProps("email-option", () => void flipEmail("shown", !emailOn))}
+                className="inline-flex min-h-12 items-center gap-3 touch-manipulation"
+              >
+                <span className={`relative h-8 w-14 shrink-0 rounded-full ${emailOn ? "bg-navy" : "bg-[#cfc6b4]"}`}>
+                  <span className={`absolute top-1 size-6 rounded-full bg-white shadow ${emailOn ? "left-7" : "left-1"}`} />
+                </span>
+                <span className="font-plain text-lg font-bold text-navy">{emailOn ? (en ? "Enable" : "इनेबल") : en ? "Disable" : "डिसेबल"}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
         <div className="mt-3 overflow-x-auto rounded-2xl border border-navy">
           <table className="w-full min-w-[52rem] border-collapse text-left text-sm lg:min-w-full">
             <thead>

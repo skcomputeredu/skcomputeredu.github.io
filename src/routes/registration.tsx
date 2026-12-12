@@ -5,7 +5,7 @@ import { FeeMethods } from "@/components/fee-pay";
 import { LegalLinks } from "@/components/legal-links";
 import { TermsPolicyBody } from "@/routes/terms";
 import { FilledForm } from "@/components/filled-form";
-import { readFeeGate, readManagerSign, readPayGates, readSignGate, readUploadGates, saveUploadChunk, submitAdmission, type AdmissionForm } from "@/lib/admissions";
+import { readEmailGate, readFeeGate, readManagerSign, readPayGates, readSignGate, readUploadGates, saveUploadChunk, sendFormOtp, submitAdmission, verifyFormOtp, type AdmissionForm } from "@/lib/admissions";
 import type { PayDone } from "@/lib/pay-ref";
 import { courses, presentCourse } from "@/lib/courses";
 import { useI18n } from "@/lib/i18n";
@@ -162,6 +162,14 @@ function RegistrationPage() {
   const [managerPad, setManagerPad] = useState("");
   const [uploads, setUploads] = useState({ photo: true, document: true, aadhaar: true, signature: true });
   const [payUi, setPayUi] = useState({ upiApps: true, cards: true, qr: true, upiId: true });
+  const [emailOn, setEmailOn] = useState(true);
+  const [emailRequired, setEmailRequired] = useState(true);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [otpAsk, setOtpAsk] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpNote, setOtpNote] = useState("");
+  const [otpPreview, setOtpPreview] = useState("");
   const [waNote, setWaNote] = useState("");
   const [payerUpi, setPayerUpi] = useState("");
   const [paid, setPaid] = useState(unpaid);
@@ -188,6 +196,15 @@ function RegistrationPage() {
     readFeeGate({ data: {} })
       .then((gate) => setFeeRequired(gate.required))
       .catch(() => setFeeRequired(false));
+    readEmailGate({ data: {} })
+      .then((gate) => {
+        setEmailOn(gate.shown);
+        setEmailRequired(gate.required);
+      })
+      .catch(() => {
+        setEmailOn(true);
+        setEmailRequired(true);
+      });
     readSignGate({ data: {} })
       .then((gate) => {
         setSignOn(gate.enabled);
@@ -324,6 +341,7 @@ function RegistrationPage() {
     if (draft.address.trim().length < 6) return en ? "Write the full address." : "पूरा पता लिखें।";
     if (!/^\d{6}$/.test(draft.pin.trim())) return en ? "Write the 6-digit PIN code." : "6 अंक का पिन कोड लिखें।";
     if (!/^[6-9]\d{9}$/.test(draft.mobile.trim())) return en ? "Write a 10-digit mobile number." : "10 अंक का मोबाइल नंबर लिखें।";
+    if (emailOn && !emailVerified) return en ? "Verify the email before filling the rest." : "आगे की डिटेल से पहले ईमेल जाँचें।";
     if (!draft.course) return en ? "Choose a course." : "कोर्स चुनें।";
     if (!draft.knowledge) return en ? "Choose computer knowledge." : "कंप्यूटर का ज्ञान चुनें।";
     if (!draft.batch) return en ? "Choose the preferred batch." : "पसंदीदा बैच चुनें।";
@@ -452,6 +470,10 @@ function RegistrationPage() {
       if (saved.blocked === "fee") {
         setError(en ? "Pay the registration fee before the form can be submitted." : "रजिस्ट्रेशन फीस जमा किए बिना फ़ॉर्म सबमिट नहीं होगा।");
         setPayOpen(true);
+        return;
+      }
+      if (saved.blocked === "email") {
+        setError(en ? "Verify the email before the form can be submitted." : "ईमेल जाँच किए बिना फ़ॉर्म सबमिट नहीं होगा।");
         return;
       }
       if (saved.blocked === "sign") {
@@ -626,7 +648,7 @@ function RegistrationPage() {
 
   const t = en
     ? {
-        title: "Online Registration",
+        title: "Application Form",
         lead: "Fill this form the way you would a paper admission form. Sign in the two boxes. Preview shows the full form in one column so you can check every detail. Final Submit then locks it on the website. Then print your own copy. The short enquiry form on the contact page stays as it is.",
         student: "Student Details",
         family: "Family Details",
@@ -701,7 +723,7 @@ function RegistrationPage() {
         evening: "Evening",
       }
     : {
-        title: "ऑनलाइन रजिस्ट्रेशन",
+        title: "Application Form",
         lead: "यह फ़ॉर्म कागज़ के एडमिशन फ़ॉर्म की तरह भरें। दोनों बॉक्स में हस्ताक्षर करें। पहले प्रीव्यू दबाएँ। पूरी डिटेल एक कॉलम में फ़ॉर्म की तरह खुलेगी, जाँच लें। फिर फाइनल सबमिट वेबसाइट पर फ़ॉर्म लॉक करता है। फिर अपनी कॉपी प्रिंट करें। संपर्क पेज का छोटा पूछताछ फ़ॉर्म ज्यों का त्यों है।",
         student: "विद्यार्थी की डिटेल",
         family: "परिवार की डिटेल",
@@ -776,6 +798,50 @@ function RegistrationPage() {
         noon: "दोपहर",
         evening: "शाम",
       };
+
+  const restLocked = emailOn && !emailVerified;
+
+  async function sendEmailCode() {
+    setOtpNote("");
+    setOtpPreview("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) {
+      setOtpNote(en ? "Write a correct email." : "सही ईमेल लिखें।");
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const result = await sendFormOtp({ data: { email: draft.email.trim() } });
+      if (!result.ok) {
+        setOtpNote(result.error === "limit" ? (en ? "Wait a few minutes, then try again." : "कुछ मिनट बाद फिर कोशिश करें।") : en ? "The code could not be sent." : "कोड नहीं गया।");
+        return;
+      }
+      setOtpAsk(true);
+      setEmailVerified(false);
+      if ("previewCode" in result && result.previewCode) setOtpPreview(result.previewCode);
+    } catch {
+      setOtpNote(en ? "The code could not be sent." : "कोड नहीं गया।");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function checkEmailCode() {
+    setOtpNote("");
+    setOtpBusy(true);
+    try {
+      const result = await verifyFormOtp({ data: { email: draft.email.trim(), code: otp } });
+      if (!result.ok) {
+        setOtpNote(en ? "The code is not correct." : "कोड सही नहीं है।");
+        return;
+      }
+      setEmailVerified(true);
+      setOtpAsk(false);
+    } catch {
+      setOtpNote(en ? "The code could not be checked." : "कोड जाँच नहीं हो सका।");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
 
   const shown = ready ? null : peek;
 
@@ -961,10 +1027,46 @@ function RegistrationPage() {
               />
             </Label>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Label text={t.email}>
-              <input className={field} type="email" autoComplete="email" value={draft.email} onChange={(event) => set("email", event.target.value)} />
-            </Label>
+          {emailOn ? (
+            <div className="grid gap-3">
+              <Label text={t.email} required={emailRequired}>
+                <input
+                  className={field}
+                  type="email"
+                  autoComplete="email"
+                  value={draft.email}
+                  onChange={(event) => {
+                    set("email", event.target.value);
+                    setEmailVerified(false);
+                    setOtpAsk(false);
+                    setOtp("");
+                    setOtpPreview("");
+                  }}
+                />
+              </Label>
+              <button type="button" disabled={otpBusy || emailVerified} onClick={() => void sendEmailCode()} className="min-h-11 w-fit rounded-full bg-navy px-4 font-semibold text-ivory disabled:opacity-50">
+                {en ? "Verify Email" : "ईमेल जाँचें"}
+              </button>
+              {otpAsk && !emailVerified ? (
+                <div className="grid gap-3">
+                  <input
+                    className={field}
+                    inputMode="numeric"
+                    value={otp}
+                    placeholder={en ? "6-digit OTP" : "6 अंक का OTP"}
+                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  />
+                  {otpPreview ? <p className="text-sm text-navy">{en ? "Preview code" : "प्रीव्यू कोड"}: {otpPreview}</p> : null}
+                  <button type="button" disabled={otpBusy || otp.length !== 6} onClick={() => void checkEmailCode()} className="min-h-11 w-fit rounded-full border border-navy px-4 font-semibold text-navy disabled:opacity-50">
+                    {en ? "Submit OTP" : "OTP सबमिट करें"}
+                  </button>
+                </div>
+              ) : null}
+              {emailVerified ? <p className="text-sm font-semibold text-[#0d7a32]">{en ? "Email verified. Fill the remaining details." : "ईमेल जाँच हो गई। आगे की डिटेल भरें।"}</p> : null}
+              {otpNote ? <p className="text-sm font-medium text-[#c5161d]">{otpNote}</p> : null}
+            </div>
+          ) : null}
+          <fieldset disabled={restLocked} className="grid gap-4 border-0 p-0 disabled:opacity-60">
             <Label text={t.knowledge} required>
               <select className={field} value={draft.knowledge} onChange={(event) => set("knowledge", event.target.value)}>
                 <option value="">{t.choose}</option>
@@ -973,19 +1075,19 @@ function RegistrationPage() {
                 <option value={t.some}>{t.some}</option>
               </select>
             </Label>
-          </div>
-          <Label text={t.batch} required>
-            <select className={field} value={draft.batch} onChange={(event) => set("batch", event.target.value)}>
-              <option value="">{t.choose}</option>
-              <option value={t.morning}>{t.morning}</option>
-              <option value={t.noon}>{t.noon}</option>
-              <option value={t.evening}>{t.evening}</option>
-            </select>
-          </Label>
+            <Label text={t.batch} required>
+              <select className={field} value={draft.batch} onChange={(event) => set("batch", event.target.value)}>
+                <option value="">{t.choose}</option>
+                <option value={t.morning}>{t.morning}</option>
+                <option value={t.noon}>{t.noon}</option>
+                <option value={t.evening}>{t.evening}</option>
+              </select>
+            </Label>
+          </fieldset>
         </Section>
 
         {signOn && (applicantOn || parentOn) ? (
-          <Section title={t.signs}>
+          <Section title={t.signs} disabled={restLocked}>
             <p className="text-sm text-muted">{t.signHint}</p>
             <div className="grid gap-6 md:grid-cols-2">
               {applicantOn ? <SignaturePad ref={studentPad} label={t.applicant} required clearLabel={t.clear} onChange={setStudentSign} /> : null}
@@ -994,7 +1096,7 @@ function RegistrationPage() {
           </Section>
         ) : null}
 
-        <Section title={t.uploads}>
+        <Section title={t.uploads} disabled={restLocked}>
           <p className="text-sm text-muted">{t.uploadHint}</p>
           <div className="grid gap-4 md:grid-cols-3">
             {uploads.photo ? (
@@ -1066,7 +1168,7 @@ function RegistrationPage() {
           </div>
         </Section>
 
-        <Section title={en ? "Declaration" : "घोषणा"}>
+        <Section title={en ? "Declaration" : "घोषणा"} disabled={restLocked}>
           <label className="flex items-start gap-3 text-sm leading-6 text-navy">
             <input type="checkbox" checked={truth} onChange={(event) => { setTruth(event.target.checked); setReady(false); }} className="mt-1 size-5 shrink-0 accent-navy" />
             <span>
@@ -1081,7 +1183,7 @@ function RegistrationPage() {
           </label>
         </Section>
 
-        <Section title={t.pay} id="reg-pay">
+        <Section title={t.pay} id="reg-pay" disabled={restLocked}>
           <button type="button" onClick={() => setPayOpen((open) => !open)} className="inline-flex min-h-11 w-fit items-center rounded-full bg-navy px-5 font-semibold text-ivory">
             {t.showPay}
           </button>
@@ -1511,9 +1613,9 @@ function FileSlot({
   );
 }
 
-function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
+function Section({ title, children, id, disabled = false }: { title: string; children: React.ReactNode; id?: string; disabled?: boolean }) {
   return (
-    <fieldset id={id} className="mt-8 border-t border-line pt-6 first:mt-0 first:border-0 first:pt-0">
+    <fieldset id={id} disabled={disabled} className={`mt-8 border-t border-line pt-6 first:mt-0 first:border-0 first:pt-0 ${disabled ? "opacity-60" : ""}`}>
       <legend className="font-plain text-2xl font-bold text-navy">{title}</legend>
       <div className="mt-4 grid gap-4">{children}</div>
     </fieldset>
