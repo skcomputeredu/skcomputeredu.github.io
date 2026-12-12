@@ -866,23 +866,6 @@ function AdminPage() {
               );
             })}
           </ul>
-          </>
-        ) : tab === "trash" ? (
-          <p className="mt-4 text-sm text-muted">
-            {en
-              ? "Deleted forms sit here. Recover puts a form back in the table. Delete removes it forever."
-              : "डिलीट हुए फ़ॉर्म यहाँ हैं। रिकवर से फ़ॉर्म वापस टेबल में आ जाता है। डिलीट से वह हमेशा के लिए मिट जाता है।"}
-          </p>
-        ) : null}
-        {error ? <p className="mt-3 text-sm font-medium text-navy">{error}</p> : null}
-        <p className="mt-4 text-sm text-muted">
-          {tab === "live"
-            ? en
-              ? "Nothing opens until you tap View. The name is not a link."
-              : "व्यू पर टैप करने से पहले फ़ॉर्म नहीं खुलता। नाम पर लाइन नहीं है।"
-            : null}
-        </p>
-        {tab === "live" ? (
           <div className="mt-4 rounded-3xl border border-line bg-paper p-4">
             <p className="font-plain text-lg font-bold text-navy">{en ? "Email" : "ईमेल"}</p>
             <div className="mt-3 flex items-center justify-between gap-3">
@@ -916,7 +899,22 @@ function AdminPage() {
               </button>
             </div>
           </div>
+          </>
+        ) : tab === "trash" ? (
+          <p className="mt-4 text-sm text-muted">
+            {en
+              ? "Deleted forms sit here. Recover puts a form back in the table. Delete removes it forever."
+              : "डिलीट हुए फ़ॉर्म यहाँ हैं। रिकवर से फ़ॉर्म वापस टेबल में आ जाता है। डिलीट से वह हमेशा के लिए मिट जाता है।"}
+          </p>
         ) : null}
+        {error ? <p className="mt-3 text-sm font-medium text-navy">{error}</p> : null}
+        <p className="mt-4 text-sm text-muted">
+          {tab === "live"
+            ? en
+              ? "Nothing opens until you tap View. The name is not a link."
+              : "व्यू पर टैप करने से पहले फ़ॉर्म नहीं खुलता। नाम पर लाइन नहीं है।"
+            : null}
+        </p>
         <div className="mt-3 overflow-x-auto rounded-2xl border border-navy">
           <table className="w-full min-w-[52rem] border-collapse text-left text-sm lg:min-w-full">
             <thead>
