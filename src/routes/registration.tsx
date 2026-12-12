@@ -812,7 +812,14 @@ function RegistrationPage() {
     try {
       const result = await sendFormOtp({ data: { email: draft.email.trim() } });
       if (!result.ok) {
-        setOtpNote(result.error === "limit" ? (en ? "Wait a few minutes, then try again." : "कुछ मिनट बाद फिर कोशिश करें।") : en ? "The code could not be sent." : "कोड नहीं गया।");
+        const detail = "detail" in result && result.detail ? ` ${result.detail}` : "";
+        setOtpNote(
+          result.error === "limit"
+            ? en
+              ? "Wait a few minutes, then try again."
+              : "कुछ मिनट बाद फिर कोशिश करें।"
+            : (en ? "The code could not be sent." : "कोड नहीं गया।") + detail,
+        );
         return;
       }
       setOtpAsk(true);
