@@ -1,4 +1,5 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import nodemailer from "nodemailer";
 import { getSql } from "@/lib/db";
 import type { AdmissionForm, Slip } from "@/lib/admissions";
 import { UPI_ID } from "@/lib/site";
@@ -158,6 +159,9 @@ export async function saveAdmission(form: AdmissionForm) {
     clean.aadhaarData = "";
   }
   if (!gates.signature) clean.signUpload = "";
+  const emailGate = await emailGates();
+  if (!emailGate.shown) clean.email = "";
+  else if (!(await formEmailVerified(clean.email))) return { id: 0, blocked: "email" as const };
   const rows = await sql<{ serial_no: number }>`
     insert into admissions (student_name, mobile, course, form, serial_no)
     values (
@@ -480,6 +484,113 @@ export async function writePayGate(token: string, key: PayKey, enabled: boolean)
     on conflict (key) do update set value = excluded.value
   `;
   return payGates();
+}
+
+export async function emailGates() {
+  const sql = await getSql();
+  const rows = await sql<{ key: string; value: string }>`
+    select key, value from site_settings where key in ('form_email', 'form_email_required')
+  `;
+  const map = new Map(rows.map((row) => [row.key, row.value]));
+  const shown = !map.has("form_email") || map.get("form_email") === "on";
+  const required = !map.has("form_email_required") || map.get("form_email_required") === "on";
+  return { shown, required };
+}
+
+export async function writeEmailGate(token: string, part: "shown" | "required", enabled: boolean) {
+  const sql = await requireToken(token);
+  const key = part === "shown" ? "form_email" : "form_email_required";
+  const value = enabled ? "on" : "off";
+  await sql`
+    insert into site_settings (key, value) values (${key}, ${value})
+    on conflict (key) do update set value = excluded.value
+  `;
+  return emailGates();
+}
+
+const otpHits = new Map<string, number[]>();
+
+function otpLimited(email: string) {
+  const now = Date.now();
+  const prev = (otpHits.get(email) || []).filter((at) => now - at < 10 * 60 * 1000);
+  if (prev.length >= 5) return true;
+  prev.push(now);
+  otpHits.set(email, prev);
+  return false;
+}
+
+async function ensureEmailOtp(sql: Awaited<ReturnType<typeof getSql>>) {
+  await sql`
+    create table if not exists form_email_otp (
+      email text primary key,
+      code_hash text not null,
+      expires_at timestamptz not null,
+      verified boolean not null default false
+    )
+  `;
+}
+
+export async function sendFormOtp(email: string) {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { ok: false as const, error: "email" as const };
+  const gate = await emailGates();
+  if (!gate.shown) return { ok: false as const, error: "off" as const };
+  if (otpLimited(clean)) return { ok: false as const, error: "limit" as const };
+  const sql = await getSql();
+  await ensureEmailOtp(sql);
+  const code = String(randomInt(100000, 1000000));
+  await sql`
+    insert into form_email_otp (email, code_hash, expires_at, verified)
+    values (${clean}, ${createHash("sha256").update(code).digest("hex")}, now() + interval '10 minutes', false)
+    on conflict (email) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, verified = false
+  `;
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.replace(/\s/g, "");
+  if (!user || !pass) {
+    if (process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim()) return { ok: false as const, error: "email" as const };
+    return { ok: true as const, previewCode: code };
+  }
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user, pass },
+  });
+  try {
+    await transport.sendMail({
+      from: `SK Computer <${user}>`,
+      to: clean,
+      subject: "SK Computer verification code",
+      text: `Your verification code is ${code}. It expires in 10 minutes.`,
+    });
+  } catch {
+    return { ok: false as const, error: "email" as const };
+  }
+  return { ok: true as const };
+}
+
+export async function verifyFormOtp(email: string, code: string) {
+  const clean = email.trim().toLowerCase();
+  const sql = await getSql();
+  await ensureEmailOtp(sql);
+  const rows = await sql<{ code_hash: string }>`
+    select code_hash from form_email_otp
+    where email = ${clean} and verified = false and expires_at > now()
+  `;
+  if (!rows[0] || rows[0].code_hash !== createHash("sha256").update(code.trim()).digest("hex")) return { ok: false as const };
+  await sql`update form_email_otp set verified = true where email = ${clean}`;
+  return { ok: true as const };
+}
+
+export async function formEmailVerified(email: string) {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return false;
+  const sql = await getSql();
+  await ensureEmailOtp(sql);
+  const rows = await sql<{ ok: number }>`
+    select 1 as ok from form_email_otp where email = ${clean} and verified = true and expires_at > now()
+  `;
+  return Boolean(rows[0]);
 }
 
 export async function recordFeePayment(input: {
