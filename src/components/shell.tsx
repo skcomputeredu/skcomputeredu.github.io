@@ -57,7 +57,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 text-sm md:px-5">
           <div className="hidden min-w-0 md:block">
             <CentreName tone="gold" look="solid" className="text-lg md:text-xl" />
-            <p className="truncate text-sm text-brass">{address}</p>
           </div>
           <a href={PHONE_TEL} className="inline-flex min-h-11 items-center gap-2 font-semibold text-gold">
             <Phone className="size-4" aria-hidden="true" />
@@ -122,12 +121,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <footer className="no-print mt-8 bg-navy text-ivory">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-4">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,0.72fr)_minmax(0,1.2fr)] md:gap-6">
           <div className="md:col-span-2">
             <div className="flex items-center gap-3">
               <SkLogoClassic className="size-24 shrink-0 md:size-28" />
-              <p className="min-w-0 whitespace-nowrap font-display text-[clamp(1.2rem,6.3vw,2.4rem)] leading-none font-medium tracking-tight text-gold uppercase">
-                Admission open
+              <p className="min-w-0 font-display text-[clamp(1.2rem,6.3vw,2.4rem)] leading-none font-medium tracking-tight text-gold uppercase">
+                Admission <span className="md:block">open</span>
               </p>
             </div>
             <p className="mt-4 font-display text-3xl">{t.footerTag}</p>
@@ -161,7 +160,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <p className="text-sm font-semibold tracking-widest text-gold uppercase">{t.contact}</p>
-            <a href={PHONE_TEL} className="mt-4 inline-flex items-center gap-3 font-display text-3xl text-gold">
+            <a href={PHONE_TEL} className="mt-4 inline-flex max-w-full items-center gap-2 font-display text-3xl whitespace-nowrap text-gold md:text-[1.55rem]">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gold text-navy">
                 <Phone className="size-6" aria-hidden="true" />
               </span>
