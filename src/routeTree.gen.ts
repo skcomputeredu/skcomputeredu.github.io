@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as FeesRouteImport } from './routes/fees'
@@ -48,6 +49,11 @@ const AdminRoute = AdminRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CopyrightRoute = CopyrightRouteImport.update({
+  id: '/copyright',
+  path: '/copyright',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoursesRoute = CoursesRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/courses': typeof CoursesRoute
   '/download': typeof DownloadRoute
   '/fees': typeof FeesRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/courses': typeof CoursesRoute
   '/download': typeof DownloadRoute
   '/fees': typeof FeesRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/courses': typeof CoursesRoute
   '/download': typeof DownloadRoute
   '/fees': typeof FeesRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/contact'
+    | '/copyright'
     | '/courses'
     | '/download'
     | '/fees'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/contact'
+    | '/copyright'
     | '/courses'
     | '/download'
     | '/fees'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/contact'
+    | '/copyright'
     | '/courses'
     | '/download'
     | '/fees'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   ContactRoute: typeof ContactRoute
+  CopyrightRoute: typeof CopyrightRoute
   CoursesRoute: typeof CoursesRoute
   DownloadRoute: typeof DownloadRoute
   FeesRoute: typeof FeesRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/copyright': {
+      id: '/copyright'
+      path: '/copyright'
+      fullPath: '/copyright'
+      preLoaderRoute: typeof CopyrightRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/courses': {
@@ -440,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   ContactRoute: ContactRoute,
+  CopyrightRoute: CopyrightRoute,
   CoursesRoute: CoursesRoute,
   DownloadRoute: DownloadRoute,
   FeesRoute: FeesRoute,
