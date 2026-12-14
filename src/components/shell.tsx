@@ -58,8 +58,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="hidden min-w-0 md:block">
             <CentreName tone="gold" look="solid" className="text-lg md:text-xl" />
           </div>
-          <a href={PHONE_TEL} className="inline-flex min-h-11 items-center gap-2 font-semibold text-gold">
-            <Phone className="size-4" aria-hidden="true" />
+          <a href={PHONE_TEL} className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-gold md:text-lg">
+            <Phone className="size-5" aria-hidden="true" />
             {PHONE_DISPLAY}
           </a>
           <div className="md:hidden">
@@ -125,8 +125,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="md:col-span-2">
             <div className="flex items-center gap-3">
               <SkLogoClassic className="size-24 shrink-0 md:size-28" />
-              <p className="min-w-0 font-display text-[clamp(1.2rem,6.3vw,2.4rem)] leading-none font-medium tracking-tight text-gold uppercase">
-                Admission <span className="md:block">open</span>
+              <p className="shrink-0 font-display text-[clamp(1.6rem,6vw,2.45rem)] leading-none font-medium tracking-tight whitespace-nowrap text-gold uppercase md:text-[2.2rem] lg:text-[2.45rem]">
+                Admission Open
               </p>
             </div>
             <p className="mt-4 font-display text-3xl">{t.footerTag}</p>
@@ -135,7 +135,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </p>
             <p className="mt-1 max-w-md text-sm text-brass">{address}</p>
             <p className="mt-3 max-w-md text-brass">{t.footerLine}</p>
-            <SiteLink className="mt-4 text-sm text-gold" />
           </div>
           <div>
             <p className="text-sm font-semibold tracking-widest text-gold uppercase">{t.courses}</p>
@@ -191,8 +190,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="border-t border-ivory/15 max-md:pb-16">
-          <div className="mx-auto w-full max-w-6xl px-2 py-3 md:px-4">
+          <div className="mx-auto w-full max-w-6xl px-2 py-2 md:px-4">
             <LegalLinks light />
+            <p className="mt-0.5 text-center leading-none">
+              <a
+                href="/copyright"
+                className="text-[9px] leading-none tracking-tight text-brass/90 underline-offset-2 hover:text-gold sm:text-[11px] touch-manipulation"
+              >
+                © 2026 All Rights Reserved
+              </a>
+            </p>
           </div>
         </div>
       </footer>
