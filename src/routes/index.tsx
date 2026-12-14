@@ -161,7 +161,7 @@ function Home() {
           <div>
             <div className="flex items-center gap-3">
               <SkLogoClassic className="size-24 md:size-28" />
-              <p className="min-w-0 whitespace-nowrap font-display text-[clamp(1.2rem,6.3vw,2.4rem)] leading-none font-medium tracking-tight text-gold uppercase">{c.admission}</p>
+              <p className="shrink-0 font-display text-[clamp(1.2rem,4.6vw,1.65rem)] leading-none font-medium tracking-tight whitespace-nowrap text-gold uppercase md:text-[1.45rem] lg:text-[1.7rem]">{c.admission}</p>
             </div>
             <h1 className="mt-4">
               <CentreName tone="gold" look="display" className="text-[clamp(1.9rem,6.5vw,3.5rem)]" />
