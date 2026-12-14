@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, ChevronDown, Clock, Laptop, MapPin, Users } from "lucide-react";
 import { BannerSlider } from "@/components/banner-slider";
-import { CallLink, CentreName, CourseGlyph, EmailLink, Eyebrow, SiteLink } from "@/components/bits";
+import { CallLink, CentreName, CourseGlyph, EmailLink, Eyebrow } from "@/components/bits";
 import { SkLogoClassic } from "@/components/logo";
 import { categories, courses, presentCourse } from "@/lib/courses";
 import { useI18n } from "@/lib/i18n";
-import { addressFor, faqs, PHONE_DISPLAY } from "@/lib/site";
+import { addressFor, faqs, PHONE_DISPLAY, SITE_LABEL, SITE_URL } from "@/lib/site";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/")({
 
 const page = {
   en: {
-    admission: "Admission open",
+    admission: "Admission Open",
     tagline: "Learn today,",
     tagline2: "lead tomorrow.",
     lead: "Computer courses and school tuition from class 1 to 12 — one centre, practical batches.",
@@ -142,7 +142,7 @@ function Home() {
     <>
       <section className="bg-navy text-ivory">
         <div className="bg-gold text-navy">
-          <p className="mx-auto max-w-6xl px-5 py-2 text-center text-sm font-semibold">{c.admission}</p>
+          <p className="mx-auto max-w-6xl px-5 py-2 text-center font-display text-base leading-none font-semibold md:text-lg">{c.admission}</p>
         </div>
         <div className="grid grid-cols-3" aria-hidden="true">
           <span className="h-1.5 bg-gold" />
@@ -161,7 +161,7 @@ function Home() {
           <div>
             <div className="flex items-center gap-3">
               <SkLogoClassic className="size-24 md:size-28" />
-              <p className="shrink-0 font-display text-[clamp(1.2rem,4.6vw,1.65rem)] leading-none font-medium tracking-tight whitespace-nowrap text-gold uppercase md:text-[1.45rem] lg:text-[1.7rem]">{c.admission}</p>
+              <p className="shrink-0 font-display text-[clamp(1.6rem,6vw,2.45rem)] leading-none font-medium tracking-tight whitespace-nowrap text-gold uppercase md:text-[2.2rem] lg:text-[2.45rem]">{c.admission}</p>
             </div>
             <h1 className="mt-4">
               <CentreName tone="gold" look="display" className="text-[clamp(1.9rem,6.5vw,3.5rem)]" />
@@ -171,7 +171,10 @@ function Home() {
               <span>{address}</span>
             </p>
             <p className="mt-2 pl-6">
-              <SiteLink className="text-gold" />
+              <a href={SITE_URL} className="inline-flex items-center gap-2 font-semibold text-gold">
+                <span className="flex size-4 shrink-0 items-center justify-center text-sm leading-none" aria-hidden="true">🌐</span>
+                <span>{SITE_LABEL}</span>
+              </a>
             </p>
             <p className="mt-1 pl-6">
               <EmailLink className="text-brass" iconClassName="size-4 text-gold" />
