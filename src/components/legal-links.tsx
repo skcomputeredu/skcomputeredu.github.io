@@ -10,7 +10,7 @@ const links = [
 
 export function LegalLinks({ light = false }: { light?: boolean }) {
   const tone = light
-    ? "shrink-0 whitespace-nowrap text-[9px] leading-4 tracking-tight text-brass/90 underline-offset-2 hover:text-gold sm:text-[11px] touch-manipulation"
+    ? "shrink-0 whitespace-nowrap text-[9px] leading-none tracking-tight text-brass/90 underline-offset-2 hover:text-gold sm:text-[11px] touch-manipulation"
     : "text-[11px] leading-4 text-muted underline-offset-2 hover:text-navy touch-manipulation";
   return (
     <nav aria-label="Policies" className={light ? "flex w-full flex-nowrap items-center justify-center gap-x-1.5" : "flex flex-wrap gap-x-3 gap-y-1"}>
