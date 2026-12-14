@@ -137,7 +137,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <p className="mt-3 max-w-md text-brass">{t.footerLine}</p>
           </div>
           <div>
-            <p className="text-sm font-semibold tracking-widest text-gold uppercase">{t.courses}</p>
+            <p className="font-display text-[1.75rem] leading-none font-medium tracking-tight text-gold uppercase">{t.courses}</p>
             <ul className="mt-4 space-y-2 text-sm">
               {courses.slice(0, 8).map((course) => {
                 const view = presentCourse(course, lang);
@@ -158,7 +158,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </ul>
           </div>
           <div>
-            <p className="text-sm font-semibold tracking-widest text-gold uppercase">{t.contact}</p>
+            <p className="font-display text-[1.75rem] leading-none font-medium tracking-tight text-gold uppercase">{t.contact}</p>
             <a href={PHONE_TEL} className="mt-4 inline-flex max-w-full items-center gap-2 font-display text-3xl whitespace-nowrap text-gold md:text-[1.55rem]">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gold text-navy">
                 <Phone className="size-6" aria-hidden="true" />
