@@ -352,9 +352,11 @@ export function grokOgHeadTags({
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
   ];
-  const description = String(site.description ?? "").trim();
+  const description = String(site.description ?? "").replaceAll("\r\n", "\n").trim();
   if (description) {
-    tags.push(`<meta property="og:description" content="${escapeHtml(description)}">`);
+    const safe = escapeHtml(description).replaceAll("\n", "&#10;");
+    tags.push(`<meta property="og:description" content="${safe}">`);
+    tags.push(`<meta name="twitter:description" content="${safe}">`);
   }
   if (String(site.type ?? "").toLowerCase() === "x:game") {
     tags.push(`<meta property="og:type" content="x:game">`);
