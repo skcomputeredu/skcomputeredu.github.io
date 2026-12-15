@@ -10,7 +10,7 @@ const APP_DESC =
   "SK Computer & Education Centre, Defence Colony, Air Force Gate, Izzat Nagar, Bareilly, UP-243122. Computer courses and school tuition, class 1 to 12. Call 8410932860.";
 const SHARE_TITLE = "SK COMPUTER & EDUCATION CENTRE";
 const SHARE_DESC =
-  "💻 Computer Classes & School Coaching 📚\nClasses (1–12) - All Subjects | 🚀 Professional\nComputer Courses & Practical Training | ✍️ Learn Today, Lead Tomorrow! बेहतर शिक्षा के साथ अपने भविष्य को उज्जवल बनाएं JOIN NOW! 👉";
+  "💻 Computer Classes & School Coaching\u00A0📚\nClasses (1–12) - All Subjects | 🚀\u00A0Professional\nComputer Courses & Practical Training | ✍️\u00A0Learn\nToday, Lead Tomorrow! बेहतर शिक्षा के साथ अपने\nभविष्य को उज्जवल बनाएं JOIN NOW! 👉";
 const SHARE_IMAGE = "https://skcomputeredu.github.io/centre-share.jpg";
 
 export const Route = createRootRoute({
